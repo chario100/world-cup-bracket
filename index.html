@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FIFA World Cup 2026 — Bracket Picker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f1117;
+      color: #e8eaed;
+      min-height: 100vh;
+      line-height: 1.4;
+    }
+
+    header {
+      text-align: center;
+      padding: 1.5rem 1rem 1rem;
+      border-bottom: 1px solid #2a2d35;
+    }
+
+    header h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    header p {
+      color: #9aa0a6;
+      font-size: 0.85rem;
+      margin-top: 0.35rem;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: center;
+      gap: 0.75rem;
+      padding: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .toolbar button {
+      background: #1e2229;
+      border: 1px solid #3c4048;
+      color: #e8eaed;
+      padding: 0.45rem 0.9rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .toolbar button:hover { background: #2a2f38; }
+
+    .champion-banner {
+      text-align: center;
+      padding: 1rem;
+    }
+
+    .champion-banner .trophy { font-size: 2.5rem; }
+
+    .champion-banner .label {
+      font-size: 0.75rem;
+      color: #9aa0a6;
+      letter-spacing: 0.12em;
+      margin-top: 0.25rem;
+    }
+
+    .champion-banner .winner {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-top: 0.35rem;
+      min-height: 1.8rem;
+    }
+
+    .champion-banner .winner.empty { color: #5f6368; font-weight: 400; font-size: 1rem; }
+
+    .bracket-wrap {
+      overflow-x: auto;
+      padding: 1rem 0.5rem 2rem;
+    }
+
+    .bracket {
+      display: flex;
+      justify-content: center;
+      gap: 0;
+      min-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .side {
+      display: flex;
+      flex: 1;
+    }
+
+    .side.left { flex-direction: row; }
+    .side.right { flex-direction: row-reverse; }
+
+    .round {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      padding: 0 6px;
+      min-width: 130px;
+    }
+
+    .round-label {
+      text-align: center;
+      font-size: 0.65rem;
+      color: #9aa0a6;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.5rem;
+      text-transform: uppercase;
+    }
+
+    .match-slot {
+      margin: 4px 0;
+    }
+
+    .match {
+      background: #1a1d24;
+      border: 1px solid #2e333d;
+      border-radius: 8px;
+      overflow: hidden;
+      width: 124px;
+    }
+
+    .team {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: #e8eaed;
+      width: 100%;
+      text-align: left;
+      font-size: 0.78rem;
+      font-family: inherit;
+      transition: background 0.15s;
+    }
+
+    .team:not(:last-child) { border-bottom: 1px solid #2e333d; }
+
+    .team:hover:not(.disabled) { background: #252932; }
+
+    .team.selected {
+      background: #1a3a2a;
+      font-weight: 600;
+    }
+
+    .team.selected .code { color: #6dd58c; }
+
+    .team.disabled {
+      cursor: default;
+      opacity: 0.45;
+    }
+
+    .team.tbd {
+      cursor: default;
+      color: #5f6368;
+      font-style: italic;
+    }
+
+    .team img {
+      width: 18px;
+      height: 13px;
+      object-fit: cover;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .team .code { font-weight: 600; min-width: 28px; }
+
+    .center-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      padding: 0 10px;
+      min-width: 150px;
+    }
+
+    .final-tag {
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-top: 4px;
+    }
+
+    .final-tag.gold { background: #3d3420; color: #f5c842; }
+    .final-tag.bronze { background: #1e2a3d; color: #6eb5ff; }
+
+    .storage-info {
+      max-width: 640px;
+      margin: 0 auto 2rem;
+      padding: 0 1rem;
+      font-size: 0.75rem;
+      color: #5f6368;
+      text-align: center;
+    }
+
+    .storage-info code {
+      background: #1e2229;
+      padding: 1px 5px;
+      border-radius: 3px;
+      color: #9aa0a6;
+    }
+
+    @media (max-width: 768px) {
+      header h1 { font-size: 1.1rem; }
+      .bracket { min-width: 900px; }
+      .match { width: 108px; }
+      .round { min-width: 116px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>FIFA WORLD CUP 2026</h1>
+    <p>Click a team to advance them — picks save automatically in your browser</p>
+  </header>
+
+  <div class="champion-banner">
+    <div class="trophy">🏆</div>
+    <div class="label">CHAMPION</div>
+    <div class="winner empty" id="champion">Pick your winner</div>
+  </div>
+
+  <div class="toolbar">
+    <button type="button" id="resetBtn">Reset bracket</button>
+    <button type="button" id="exportBtn">Copy picks to clipboard</button>
+  </div>
+
+  <div class="bracket-wrap">
+    <div class="bracket" id="bracket"></div>
+  </div>
+
+  <p class="storage-info">
+    Saved in Chrome DevTools → Application → Local Storage →
+    <code>wc2026_bracket_winners</code>
+  </p>
+
+  <script>
+    const STORAGE_KEY = 'wc2026_bracket_winners';
+
+    const TEAMS = {
+      GER: { name: 'Germany', iso: 'de' },
+      PAR: { name: 'Paraguay', iso: 'py' },
+      FRA: { name: 'France', iso: 'fr' },
+      SWE: { name: 'Sweden', iso: 'se' },
+      RSA: { name: 'South Africa', iso: 'za' },
+      CAN: { name: 'Canada', iso: 'ca' },
+      NED: { name: 'Netherlands', iso: 'nl' },
+      MAR: { name: 'Morocco', iso: 'ma' },
+      POR: { name: 'Portugal', iso: 'pt' },
+      CRO: { name: 'Croatia', iso: 'hr' },
+      ESP: { name: 'Spain', iso: 'es' },
+      AUT: { name: 'Austria', iso: 'at' },
+      USA: { name: 'USA', iso: 'us' },
+      BIH: { name: 'Bosnia', iso: 'ba' },
+      BEL: { name: 'Belgium', iso: 'be' },
+      SEN: { name: 'Senegal', iso: 'sn' },
+      BRA: { name: 'Brazil', iso: 'br' },
+      JPN: { name: 'Japan', iso: 'jp' },
+      CIV: { name: 'Ivory Coast', iso: 'ci' },
+      NOR: { name: 'Norway', iso: 'no' },
+      MEX: { name: 'Mexico', iso: 'mx' },
+      ECU: { name: 'Ecuador', iso: 'ec' },
+      ENG: { name: 'England', iso: 'gb-eng' },
+      COD: { name: 'DR Congo', iso: 'cd' },
+      ARG: { name: 'Argentina', iso: 'ar' },
+      CPV: { name: 'Cape Verde', iso: 'cv' },
+      AUS: { name: 'Australia', iso: 'au' },
+      EGY: { name: 'Egypt', iso: 'eg' },
+      SUI: { name: 'Switzerland', iso: 'ch' },
+      ALG: { name: 'Algeria', iso: 'dz' },
+      COL: { name: 'Colombia', iso: 'co' },
+      GHA: { name: 'Ghana', iso: 'gh' },
+    };
+
+    const R32_PAIRINGS = [
+      ['GER', 'PAR'], ['FRA', 'SWE'], ['RSA', 'CAN'], ['NED', 'MAR'],
+      ['POR', 'CRO'], ['ESP', 'AUT'], ['USA', 'BIH'], ['BEL', 'SEN'],
+      ['BRA', 'JPN'], ['CIV', 'NOR'], ['MEX', 'ECU'], ['ENG', 'COD'],
+      ['ARG', 'CPV'], ['AUS', 'EGY'], ['SUI', 'ALG'], ['COL', 'GHA'],
+    ];
+
+    /* Each match id maps to the two feeder match ids whose winners play here */
+    const FEEDERS = {
+      'r16-0': ['r32-0', 'r32-1'], 'r16-1': ['r32-2', 'r32-3'],
+      'r16-2': ['r32-4', 'r32-5'], 'r16-3': ['r32-6', 'r32-7'],
+      'r16-4': ['r32-8', 'r32-9'], 'r16-5': ['r32-10', 'r32-11'],
+      'r16-6': ['r32-12', 'r32-13'], 'r16-7': ['r32-14', 'r32-15'],
+      'qf-0': ['r16-0', 'r16-1'], 'qf-1': ['r16-2', 'r16-3'],
+      'qf-2': ['r16-4', 'r16-5'], 'qf-3': ['r16-6', 'r16-7'],
+      'sf-0': ['qf-0', 'qf-1'], 'sf-1': ['qf-2', 'qf-3'],
+      'final': ['sf-0', 'sf-1'],
+      'bronze': ['sf-0', 'sf-1'],
+    };
+
+    /* Downstream matches that must be cleared when a pick changes */
+    const DOWNSTREAM = {
+      'r32-0': ['r16-0', 'qf-0', 'sf-0', 'final', 'bronze'],
+      'r32-1': ['r16-0', 'qf-0', 'sf-0', 'final', 'bronze'],
+      'r32-2': ['r16-1', 'qf-0', 'sf-0', 'final', 'bronze'],
+      'r32-3': ['r16-1', 'qf-0', 'sf-0', 'final', 'bronze'],
+      'r32-4': ['r16-2', 'qf-1', 'sf-0', 'final', 'bronze'],
+      'r32-5': ['r16-2', 'qf-1', 'sf-0', 'final', 'bronze'],
+      'r32-6': ['r16-3', 'qf-1', 'sf-0', 'final', 'bronze'],
+      'r32-7': ['r16-3', 'qf-1', 'sf-0', 'final', 'bronze'],
+      'r32-8': ['r16-4', 'qf-2', 'sf-1', 'final', 'bronze'],
+      'r32-9': ['r16-4', 'qf-2', 'sf-1', 'final', 'bronze'],
+      'r32-10': ['r16-5', 'qf-2', 'sf-1', 'final', 'bronze'],
+      'r32-11': ['r16-5', 'qf-2', 'sf-1', 'final', 'bronze'],
+      'r32-12': ['r16-6', 'qf-3', 'sf-1', 'final', 'bronze'],
+      'r32-13': ['r16-6', 'qf-3', 'sf-1', 'final', 'bronze'],
+      'r32-14': ['r16-7', 'qf-3', 'sf-1', 'final', 'bronze'],
+      'r32-15': ['r16-7', 'qf-3', 'sf-1', 'final', 'bronze'],
+      'r16-0': ['qf-0', 'sf-0', 'final', 'bronze'],
+      'r16-1': ['qf-0', 'sf-0', 'final', 'bronze'],
+      'r16-2': ['qf-1', 'sf-0', 'final', 'bronze'],
+      'r16-3': ['qf-1', 'sf-0', 'final', 'bronze'],
+      'r16-4': ['qf-2', 'sf-1', 'final', 'bronze'],
+      'r16-5': ['qf-2', 'sf-1', 'final', 'bronze'],
+      'r16-6': ['qf-3', 'sf-1', 'final', 'bronze'],
+      'r16-7': ['qf-3', 'sf-1', 'final', 'bronze'],
+      'qf-0': ['sf-0', 'final', 'bronze'],
+      'qf-1': ['sf-0', 'final', 'bronze'],
+      'qf-2': ['sf-1', 'final', 'bronze'],
+      'qf-3': ['sf-1', 'final', 'bronze'],
+      'sf-0': ['final', 'bronze'],
+      'sf-1': ['final', 'bronze'],
+      'final': [],
+      'bronze': [],
+    };
+
+    let winners = loadWinners();
+
+    function loadWinners() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveWinners() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(winners));
+    }
+
+    function flagUrl(iso) {
+      return `https://flagcdn.com/w40/${iso}.png`;
+    }
+
+    function getTeamsForMatch(matchId) {
+      if (matchId.startsWith('r32-')) {
+        const idx = parseInt(matchId.split('-')[1], 10);
+        return R32_PAIRINGS[idx];
+      }
+
+      const feeders = FEEDERS[matchId];
+      if (!feeders) return [null, null];
+
+      if (matchId === 'bronze') {
+        const sf0 = winners['sf-0'];
+        const sf1 = winners['sf-1'];
+        if (!sf0 || !sf1) return [null, null];
+        const sf0Teams = getTeamsForMatch('sf-0');
+        const sf1Teams = getTeamsForMatch('sf-1');
+        const sf0Loser = sf0Teams.find(t => t && t !== sf0) || null;
+        const sf1Loser = sf1Teams.find(t => t && t !== sf1) || null;
+        return [sf0Loser, sf1Loser];
+      }
+
+      return feeders.map(id => winners[id] || null);
+    }
+
+    function pickWinner(matchId, teamCode) {
+      const teams = getTeamsForMatch(matchId);
+      if (!teams.includes(teamCode)) return;
+
+      if (winners[matchId] === teamCode) {
+        delete winners[matchId];
+      } else {
+        winners[matchId] = teamCode;
+      }
+
+      clearDownstream(matchId);
+      saveWinners();
+      render();
+    }
+
+    function clearDownstream(fromMatchId) {
+      const toClear = new Set();
+      function collect(id) {
+        (DOWNSTREAM[id] || []).forEach(d => {
+          if (!toClear.has(d)) {
+            toClear.add(d);
+            collect(d);
+          }
+        });
+      }
+      collect(fromMatchId);
+      toClear.forEach(id => delete winners[id]);
+    }
+
+    function teamButton(matchId, code, selected) {
+      if (!code) {
+        const btn = document.createElement('div');
+        btn.className = 'team tbd disabled';
+        btn.textContent = 'TBD';
+        return btn;
+      }
+
+      const team = TEAMS[code];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'team' + (selected ? ' selected' : '');
+      btn.innerHTML = `<img src="${flagUrl(team.iso)}" alt="" loading="lazy"><span class="code">${code}</span>`;
+      btn.title = team.name;
+      btn.addEventListener('click', () => pickWinner(matchId, code));
+      return btn;
+    }
+
+    function matchEl(matchId) {
+      const teams = getTeamsForMatch(matchId);
+      const winner = winners[matchId];
+      const div = document.createElement('div');
+      div.className = 'match-slot';
+      const match = document.createElement('div');
+      match.className = 'match';
+      teams.forEach(code => match.appendChild(teamButton(matchId, code, code === winner)));
+      div.appendChild(match);
+      return div;
+    }
+
+    function roundColumn(label, matchIds) {
+      const col = document.createElement('div');
+      col.className = 'round';
+      const lbl = document.createElement('div');
+      lbl.className = 'round-label';
+      lbl.textContent = label;
+      col.appendChild(lbl);
+      matchIds.forEach(id => col.appendChild(matchEl(id)));
+      return col;
+    }
+
+    function render() {
+      const bracket = document.getElementById('bracket');
+      bracket.innerHTML = '';
+
+      const left = document.createElement('div');
+      left.className = 'side left';
+      left.appendChild(roundColumn('Round of 32', ['r32-0','r32-1','r32-2','r32-3','r32-4','r32-5','r32-6','r32-7']));
+      left.appendChild(roundColumn('Round of 16', ['r16-0','r16-1','r16-2','r16-3']));
+      left.appendChild(roundColumn('Quarter', ['qf-0','qf-1']));
+      left.appendChild(roundColumn('Semi', ['sf-0']));
+
+      const center = document.createElement('div');
+      center.className = 'center-col';
+      const finalSlot = document.createElement('div');
+      finalSlot.appendChild(matchEl('final'));
+      const finalTag = document.createElement('div');
+      finalTag.className = 'final-tag gold';
+      finalTag.textContent = 'FINAL';
+      finalSlot.appendChild(finalTag);
+      center.appendChild(finalSlot);
+
+      const bronzeSlot = document.createElement('div');
+      bronzeSlot.appendChild(matchEl('bronze'));
+      const bronzeTag = document.createElement('div');
+      bronzeTag.className = 'final-tag bronze';
+      bronzeTag.textContent = 'BRONZE';
+      bronzeSlot.appendChild(bronzeTag);
+      center.appendChild(bronzeSlot);
+
+      const right = document.createElement('div');
+      right.className = 'side right';
+      right.appendChild(roundColumn('Round of 32', ['r32-8','r32-9','r32-10','r32-11','r32-12','r32-13','r32-14','r32-15']));
+      right.appendChild(roundColumn('Round of 16', ['r16-4','r16-5','r16-6','r16-7']));
+      right.appendChild(roundColumn('Quarter', ['qf-2','qf-3']));
+      right.appendChild(roundColumn('Semi', ['sf-1']));
+
+      bracket.appendChild(left);
+      bracket.appendChild(center);
+      bracket.appendChild(right);
+
+      const champEl = document.getElementById('champion');
+      const champ = winners['final'];
+      if (champ) {
+        champEl.className = 'winner';
+        champEl.innerHTML = `<img src="${flagUrl(TEAMS[champ].iso)}" alt="" style="width:28px;height:20px;vertical-align:middle;margin-right:6px;border-radius:2px">${TEAMS[champ].name} (${champ})`;
+      } else {
+        champEl.className = 'winner empty';
+        champEl.textContent = 'Pick your winner';
+      }
+    }
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      if (confirm('Clear all picks? This removes data from local storage.')) {
+        winners = {};
+        localStorage.removeItem(STORAGE_KEY);
+        render();
+      }
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const text = JSON.stringify(winners, null, 2);
+      navigator.clipboard.writeText(text).then(() => {
+        alert('Your picks were copied to the clipboard.');
+      }).catch(() => {
+        prompt('Copy your picks:', text);
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
